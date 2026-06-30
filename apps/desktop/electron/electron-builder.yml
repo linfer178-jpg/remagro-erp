@@ -1,0 +1,49 @@
+// REMAGRO ERP — electron-builder config
+// Used by `npm run build:win` / `build:mac` / `build:linux`
+// and by `npm run dist` (defaults to current platform).
+appId: com.remaagro.desktop
+productName: REMAGRO ERP
+copyright: Copyright © 2026 REMAGRO
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - node_modules/**/*
+  - prisma/**/*
+  - database/**/*
+
+extraResources:
+  - from: "prisma/${env.NODE_ENV === 'production' ? 'migrations' : ''}"
+    to: "prisma"
+    filter: ["**/*"]
+
+asar: true
+asarUnpack:
+  - "**/*.node"
+
+win:
+  target: nsis
+  artifactName: "${productName}-Setup-${version}.${ext}"
+
+mac:
+  target: dmg
+  category: public.app-category.business
+  artifactName: "${productName}-${version}-${arch}.${ext}"
+
+linux:
+  target: AppImage
+  category: Office
+  artifactName: "${productName}-${version}.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: REMAGRO ERP

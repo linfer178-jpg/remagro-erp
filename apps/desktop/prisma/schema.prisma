@@ -1,0 +1,170 @@
+// REMAGRO ERP — Prisma schema
+// Database: SQLite (file-based, local)
+// Generator: @prisma/client (TypeScript)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// CATALOG MODELS
+// ============================================================
+
+/// Category — product category (e.g. Fertilizers, Seeds)
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  slug      String    @unique
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+
+  @@index([name])
+  @@index([active])
+}
+
+/// Brand — product brand / manufacturer
+model Brand {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+
+  @@index([name])
+  @@index([active])
+}
+
+/// Unit — unit of measure (kg, lt, unit, bag, etc.)
+model Unit {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  abbreviation String @unique
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+
+  @@index([name])
+}
+
+/// Warehouse — physical location where stock is stored
+model Warehouse {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique
+  name      String
+  address   String?
+  active    Boolean   @default(true)
+  isDefault Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  inventory Inventory[]
+
+  @@index([name])
+  @@index([active])
+}
+
+// ============================================================
+// PRODUCT MODEL
+// ============================================================
+
+/// Product — base catalog item used across the ERP
+/// (inventory, sales, purchases, etc.)
+model Product {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique
+  barcode        String   @unique
+  name           String
+  description    String?
+
+  // Legacy fields — kept for backward compatibility and easy migration.
+  // Prefer using the relational fields below.
+  brandLegacy    String?
+  categoryLegacy String?
+
+  // Relations
+  brandId        Int?
+  brand          Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  categoryId     Int?
+  category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  unitId         Int?
+  unit           Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  // Stock
+  stock          Int       @default(0)
+  minimumStock   Int       @default(0)
+
+  // Pricing
+  cost           Float     @default(0)
+  price1         Float     @default(0)
+  price2         Float     @default(0)
+  price3         Float     @default(0)
+  wholesalePrice Float     @default(0)
+  tax            Float     @default(0)
+
+  // State
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Back-relations
+  inventory      Inventory[]
+  movements      InventoryMovement[]
+
+  @@index([name])
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([unitId])
+  @@index([active])
+}
+
+// ============================================================
+// INVENTORY MODELS
+// ============================================================
+
+/// Inventory — current stock of a product in a specific warehouse
+model Inventory {
+  id           Int       @id @default(autoincrement())
+  productId    Int
+  warehouseId  Int
+  quantity     Int       @default(0)
+  minQuantity  Int       @default(0)
+  maxQuantity  Int?
+  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime  @default(now())
+
+  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([productId, warehouseId])
+  @@index([productId])
+  @@index([warehouseId])
+}
+
+/// InventoryMovementType — enumeration stored as string in SQLite
+/// (values: PURCHASE, SALE, ADJUSTMENT, TRANSFER_IN, TRANSFER_OUT, RETURN_IN, RETURN_OUT)
+/// InventoryMovement — every stock movement (in/out/adjustment/transfer)
+model InventoryMovement {
+  id           Int      @id @default(autoincrement())
+  productId    Int
+  warehouseId  Int
+  type         String   // see InventoryMovementType comment above
+  quantity     Int      // positive = IN, negative = OUT
+  reference    String?  // invoice number, PO, etc.
+  note         String?
+  createdAt    DateTime @default(now())
+
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([productId])
+  @@index([warehouseId])
+  @@index([type])
+  @@index([createdAt])
+}
